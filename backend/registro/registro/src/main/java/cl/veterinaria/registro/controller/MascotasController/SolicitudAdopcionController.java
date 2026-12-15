@@ -48,6 +48,16 @@ public class SolicitudAdopcionController {
         return ResponseEntity.ok(solicitudAdopcionService.listarSolicitudes());
     }
 
+    @GetMapping("/mis-adopciones")
+    public ResponseEntity<?> listarMisSolicitudes(Authentication authentication) {
+        if (authentication == null || authentication.getName() == null || authentication.getName().isBlank()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("mensaje", "Usuario no autenticado."));
+        }
+
+        return ResponseEntity.ok(solicitudAdopcionService.listarSolicitudesUsuario(authentication.getName()));
+    }
+
     @PutMapping("/{id}/completar")
     public ResponseEntity<?> completarSolicitud(@PathVariable Long id) {
         return solicitudAdopcionService.completarSolicitud(id)
@@ -55,9 +65,4 @@ public class SolicitudAdopcionController {
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(Map.of("mensaje", "Solicitud de adopción no encontrada.")));
     }
-    @GetMapping("/mis-adopciones")
-    public ResponseEntity<?> listarMisSolicitudes(Authentication authentication) {
-    String correo = authentication.getName();
-    return ResponseEntity.ok(solicitudAdopcionService.listarSolicitudesUsuario(correo));
-}
 }

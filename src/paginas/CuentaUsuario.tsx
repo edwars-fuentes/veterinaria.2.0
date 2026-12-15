@@ -43,6 +43,52 @@ type CompraHistorial = {
     items?: DetalleCompraHistorial[];
 };
 
+type AdopcionHistorial = {
+    id?: number | string;
+    codigoSolicitud?: string;
+    usuarioCorreo: string;
+    estado: "Pendiente" | "Completada";
+    fechaCreacion?: string;
+    mascotas?: Array<{
+        mascotaId?: number | string;
+        nombreMascota?: string;
+        especieDescripcion?: string;
+        nombre?: string;
+        especie?: string;
+    }>;
+};
+
+type AdopcionHistorialLocal = {
+    id?: number | string;
+    usuario: string;
+    estado: "Pendiente" | "Completada";
+    fecha?: string;
+    mascotas?: Array<{
+        nombre?: string;
+        especie?: string;
+    }>;
+};
+
+const cargarAdopcionesLocales = (correo: string): AdopcionHistorial[] => {
+    const adopciones: AdopcionHistorialLocal[] = JSON.parse(
+        localStorage.getItem("carritoAdopcionesGlobal") || "[]"
+    );
+
+    return adopciones
+        .filter((adopcion) => adopcion.usuario.toLowerCase() === correo.toLowerCase())
+        .map((adopcion) => ({
+            id: adopcion.id,
+            codigoSolicitud: adopcion.id === undefined ? undefined : String(adopcion.id),
+            usuarioCorreo: adopcion.usuario,
+            estado: adopcion.estado,
+            fechaCreacion: adopcion.fecha,
+            mascotas: (adopcion.mascotas || []).map((mascota) => ({
+                nombreMascota: mascota.nombre,
+                especieDescripcion: mascota.especie,
+            })),
+        }));
+};
+
 function CuentaUsuario() {
     const [usuario, setUsuario] = useState<{ nombre: string; correo: string; mensaje: string; token?: string } | null>(null);
 
@@ -58,6 +104,7 @@ function CuentaUsuario() {
     const [historialMascotas, setHistorialMascotas] = useState<MascotaRegistrada[]>([]);
     const [historialReclamos, setHistorialReclamos] = useState<ReclamoHistorial[]>([]);
     const [historialCompras, setHistorialCompras] = useState<CompraHistorial[]>([]);
+    const [historialAdopciones, setHistorialAdopciones] = useState<AdopcionHistorial[]>([]);
     const [cargandoHistorial, setCargandoHistorial] = useState(false);
 
     useEffect(() => {
@@ -171,6 +218,37 @@ function CuentaUsuario() {
             setHistorialCompras(
                 comprasLocal.filter((c) => c.usuarioCorreo?.toLowerCase() === usuario.correo.toLowerCase())
             );
+        }
+
+        // 4. Obtener solicitudes de adopción del usuario
+        try {
+            const adopcionesLocalUsuario = cargarAdopcionesLocales(usuario.correo);
+
+            if (token) {
+                const resAdopciones = await fetch("http://localhost:8082/api/adopciones/mis-adopciones", {
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                });
+
+                if (resAdopciones.ok) {
+                    const dataAdopciones: AdopcionHistorial[] = await resAdopciones.json();
+                    const idsApi = new Set(dataAdopciones.map((a) => String(a.id ?? a.codigoSolicitud)));
+                    setHistorialAdopciones([
+                        ...dataAdopciones,
+                        ...adopcionesLocalUsuario.filter(
+                            (a) => !idsApi.has(String(a.id ?? a.codigoSolicitud))
+                        ),
+                    ]);
+                } else {
+                    setHistorialAdopciones(adopcionesLocalUsuario);
+                }
+            } else {
+                setHistorialAdopciones(adopcionesLocalUsuario);
+            }
+        } catch (error) {
+            console.error("Error al cargar historial de adopciones:", error);
+            setHistorialAdopciones(cargarAdopcionesLocales(usuario.correo));
         } finally {
             setCargandoHistorial(false);
         }
@@ -386,7 +464,7 @@ function CuentaUsuario() {
                                     className={`nav-link px-3 text-nowrap ${tabHistorial === "compras" ? "active fw-bold text-success" : "text-secondary"}`}
                                     onClick={() => setTabHistorial("compras")}
                                 >
-                                    Compras de Productos ({historialCompras.length})
+                                    Compras y Adopciones ({historialCompras.length + historialAdopciones.length})
                                 </span>
                             </li>
                         </ul>
@@ -475,8 +553,8 @@ function CuentaUsuario() {
 
                                 {tabHistorial === "compras" && (
                                     <div>
-                                        {historialCompras.length === 0 ? (
-                                            <p className="text-muted text-center my-3">Aún no has realizado compras de productos.</p>
+                                        {historialCompras.length === 0 && historialAdopciones.length === 0 ? (
+                                            <p className="text-muted text-center my-3">Aún no has realizado compras ni solicitudes de adopción.</p>
                                         ) : (
                                             <div className="d-flex flex-column gap-2">
                                                 {historialCompras.map((c, idx) => (
@@ -508,6 +586,40 @@ function CuentaUsuario() {
                                                                 {c.items.map((item, i) => (
                                                                     <li key={item.id ?? i}>
                                                                         {item.nombreProducto} x{item.cantidad} — ${item.subtotal.toLocaleString("es-CL")}
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        )}
+                                                    </div>
+                                                ))}
+
+                                                {historialAdopciones.map((adopcion, idx) => (
+                                                    <div key={adopcion.id ?? idx} className="border rounded p-3 bg-light">
+                                                        <div className="d-flex justify-content-between align-items-center mb-1">
+                                                            <strong className="text-dark">
+                                                                {adopcion.codigoSolicitud
+                                                                    ? `Solicitud ${adopcion.codigoSolicitud}`
+                                                                    : `Solicitud #${adopcion.id ?? idx + 1}`}
+                                                            </strong>
+                                                            <span className={`badge ${adopcion.estado === "Completada" ? "bg-success" : "bg-warning text-dark"}`}>
+                                                                {adopcion.estado}
+                                                            </span>
+                                                        </div>
+
+                                                        <small className="text-muted d-block mb-2">
+                                                            {adopcion.fechaCreacion
+                                                                ? new Date(adopcion.fechaCreacion).toLocaleDateString()
+                                                                : "Fecha no disponible"}
+                                                        </small>
+
+                                                        {adopcion.mascotas && adopcion.mascotas.length > 0 && (
+                                                            <ul className="mb-0 ps-3" style={{ fontSize: "13px" }}>
+                                                                {adopcion.mascotas.map((mascota, i) => (
+                                                                    <li key={i}>
+                                                                        {mascota.nombreMascota || mascota.nombre || "Mascota"}
+                                                                        {(mascota.especieDescripcion || mascota.especie)
+                                                                            ? ` — ${mascota.especieDescripcion || mascota.especie}`
+                                                                            : ""}
                                                                     </li>
                                                                 ))}
                                                             </ul>

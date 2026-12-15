@@ -71,6 +71,8 @@ public class SecurityConfig {
                         // Solicitudes de adopción
                         .requestMatchers(HttpMethod.POST, "/api/adopciones")
                         .authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/adopciones/mis-adopciones")
+                        .authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/adopciones", "/api/adopciones/**")
                         .hasAnyRole("OFICINISTA", "TRABAJADOR", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/adopciones/**")
@@ -112,8 +114,6 @@ public class SecurityConfig {
                         .hasAnyRole("OFICINISTA", "TRABAJADOR", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/compras-productos/**")
                         .hasAnyRole("OFICINISTA", "TRABAJADOR", "ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/adopciones/mis-adopciones")
-                        .authenticated()
 
                         .anyRequest().authenticated()
                 )

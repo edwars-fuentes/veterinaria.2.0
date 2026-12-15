@@ -54,6 +54,10 @@ public class SolicitudAdopcionService {
         return solicitudRepository.findAllByOrderByFechaCreacionDesc();
     }
 
+    public List<SolicitudAdopcion> listarSolicitudesUsuario(String correo) {
+        return solicitudRepository.findByUsuarioCorreoIgnoreCaseOrderByFechaCreacionDesc(correo.trim());
+    }
+
     @Transactional
     public Optional<SolicitudAdopcion> completarSolicitud(Long id) {
         return solicitudRepository.findById(id)
@@ -62,8 +66,4 @@ public class SolicitudAdopcionService {
                     return solicitudRepository.save(solicitud);
                 });
     }
-    public List<SolicitudAdopcion> listarSolicitudesUsuario(String correo) {
-    return solicitudRepository
-            .findByUsuarioCorreoIgnoreCaseOrderByFechaCreacionDesc(correo.trim());
-        }
 }
