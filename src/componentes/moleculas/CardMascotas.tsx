@@ -4,28 +4,34 @@ interface CardProps {
     descripcion: string;
     precio: number;
     imagen: string;
+    modo?: "adopcion" | "producto";
 }
 
-function CardMascotas({ id, titulo, descripcion, precio, imagen }: CardProps) {
-    // Función para manejar la adición al carrito local
+function CardMascotas({ id, titulo, descripcion, precio, imagen, modo = "adopcion" }: CardProps) {
     const manejarAgregarAlCarrito = () => {
-        // 1. Obtenemos el carrito actual o un arreglo vacío
         const carritoActual = JSON.parse(localStorage.getItem("carritoAdopciones") || "[]");
 
-        // 2. Comprobamos si la mascota ya está agregada para no duplicarla
-        const yaExiste = carritoActual.some((item: any) => item.id === id);
+        const yaExiste = carritoActual.some(
+            (item: any) => item.id === id && (item.tipo || "adopcion") === modo
+        );
 
         if (yaExiste) {
-            alert(`${titulo} ya se encuentra en tu carrito de adopción.`);
+            alert(
+                modo === "producto"
+                    ? `${titulo} ya se encuentra en tu carrito.`
+                    : `${titulo} ya se encuentra en tu carrito de adopción.`
+            );
             return;
         }
 
-        // 3. Insertamos el nuevo objeto al arreglo
-        carritoActual.push({ id, titulo, descripcion, precio, imagen });
-
-        // 4. Guardamos la nueva lista en localStorage
+        carritoActual.push({ id, titulo, descripcion, precio, imagen, tipo: modo });
         localStorage.setItem("carritoAdopciones", JSON.stringify(carritoActual));
-        alert(`¡${titulo} ha sido agregado al carrito de adopción con éxito!`);
+
+        alert(
+            modo === "producto"
+                ? `¡${titulo} ha sido agregado al carrito con éxito!`
+                : `¡${titulo} ha sido agregado al carrito de adopción con éxito!`
+        );
     };
 
     return (
@@ -53,16 +59,17 @@ function CardMascotas({ id, titulo, descripcion, precio, imagen }: CardProps) {
                     {descripcion}
                 </p>
                 <p className="card-text fw-bold text-success mb-2" style={{ fontSize: "12px" }}>
-                    Costos de gestión: ${precio.toLocaleString()}
+                    {modo === "producto"
+                        ? `Precio: $${precio.toLocaleString()}`
+                        : `Costos de gestión: $${precio.toLocaleString()}`}
                 </p>
                 <div className="mt-auto">
-                    {/* Botón interactivo de Bootstrap */}
                     <button
                         className="btn btn-success btn-sm w-100"
                         style={{ fontSize: "12px" }}
                         onClick={manejarAgregarAlCarrito}
                     >
-                        Añadir a adopción
+                        {modo === "producto" ? "Añadir al carrito" : "Añadir a adopción"}
                     </button>
                 </div>
             </div>

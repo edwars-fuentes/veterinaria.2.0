@@ -24,6 +24,25 @@ type ReclamoHistorial = {
     fecha?: string;
 };
 
+type DetalleCompraHistorial = {
+    id?: number | string;
+    productoId?: number | string;
+    nombreProducto: string;
+    precioUnitario: number;
+    cantidad: number;
+    subtotal: number;
+};
+
+type CompraHistorial = {
+    id?: number | string;
+    codigoCompra?: string;
+    usuarioCorreo: string;
+    total: number;
+    estado: "Pendiente" | "Aceptado" | "Rechazado";
+    fechaCreacion?: string;
+    items?: DetalleCompraHistorial[];
+};
+
 function CuentaUsuario() {
     const [usuario, setUsuario] = useState<{ nombre: string; correo: string; mensaje: string; token?: string } | null>(null);
 
@@ -35,9 +54,10 @@ function CuentaUsuario() {
 
     // Estados para el modal de Historial
     const [mostrarHistorial, setMostrarHistorial] = useState(false);
-    const [tabHistorial, setTabHistorial] = useState<"mascotas" | "reclamos">("mascotas");
+    const [tabHistorial, setTabHistorial] = useState<"mascotas" | "reclamos" | "compras">("mascotas");
     const [historialMascotas, setHistorialMascotas] = useState<MascotaRegistrada[]>([]);
     const [historialReclamos, setHistorialReclamos] = useState<ReclamoHistorial[]>([]);
+    const [historialCompras, setHistorialCompras] = useState<CompraHistorial[]>([]);
     const [cargandoHistorial, setCargandoHistorial] = useState(false);
 
     useEffect(() => {
@@ -47,7 +67,7 @@ function CuentaUsuario() {
         }
     }, []);
 
-    // Cargar historial de mascotas registradas y reclamos del usuario
+    // Cargar historial de mascotas registradas, reclamos y compras del usuario
     const abrirHistorial = async () => {
         if (!usuario) return;
         setMostrarHistorial(true);
@@ -123,6 +143,33 @@ function CuentaUsuario() {
                 reclamosLocal.filter(
                     (r) => (r.correo || r.usuario || "").toLowerCase() === usuario.correo.toLowerCase()
                 )
+            );
+        }
+
+        // 3. Obtener compras de productos del usuario (Pendiente / Aceptado / Rechazado)
+        try {
+            const headers: Record<string, string> = {};
+            if (token) {
+                headers.Authorization = `Bearer ${token}`;
+            }
+
+            const urlCompras = `http://localhost:8082/api/compras-productos/mis-compras?correo=${encodeURIComponent(usuario.correo)}`;
+            const resCompras = await fetch(urlCompras, { headers });
+
+            if (resCompras.ok) {
+                const dataCompras: CompraHistorial[] = await resCompras.json();
+                setHistorialCompras(dataCompras);
+            } else {
+                const comprasLocal: CompraHistorial[] = JSON.parse(localStorage.getItem("comprasProductos") || "[]");
+                setHistorialCompras(
+                    comprasLocal.filter((c) => c.usuarioCorreo?.toLowerCase() === usuario.correo.toLowerCase())
+                );
+            }
+        } catch (error) {
+            console.error("Error al cargar historial de compras:", error);
+            const comprasLocal: CompraHistorial[] = JSON.parse(localStorage.getItem("comprasProductos") || "[]");
+            setHistorialCompras(
+                comprasLocal.filter((c) => c.usuarioCorreo?.toLowerCase() === usuario.correo.toLowerCase())
             );
         } finally {
             setCargandoHistorial(false);
@@ -292,35 +339,54 @@ function CuentaUsuario() {
                 </div>
             )}
 
-            {/* MODAL DE HISTORIAL (Mascotas registradas + Reclamos y respuestas del Admin) */}
+            {/* MODAL DE HISTORIAL (Mascotas registradas + Reclamos y respuestas + Compras de productos) */}
             {mostrarHistorial && (
                 <div style={{
                     position: "fixed", top: 0, left: 0, width: "100%", height: "100%",
                     backgroundColor: "rgba(0,0,0,0.5)", display: "flex", justifyContent: "center",
                     alignItems: "center", zIndex: 1050, padding: "16px"
                 }}>
-                    <div className="card shadow p-4 bg-white rounded" style={{ width: "100%", maxWidth: "680px", maxHeight: "85vh", overflowY: "auto" }}>
+                    <div
+                        className="card shadow p-4 bg-white rounded"
+                        style={{
+                            width: "100%",
+                            maxWidth: "760px",
+                            maxHeight: "85vh",
+                            overflowY: "auto",
+                        }}
+                    >
                         <div className="d-flex justify-content-between align-items-center mb-3">
                             <h5 className="card-title text-secondary mb-0"> Mi Historial</h5>
                             <button type="button" className="btn-close" onClick={() => setMostrarHistorial(false)} aria-label="Close"></button>
                         </div>
 
-                        {/* Pestañas internas */}
-                        <ul className="nav nav-tabs mb-3">
-                            <li className="nav-item" style={{ cursor: "pointer" }}>
+                        {/* Pestañas en una sola fila horizontal sin barra vertical */}
+                        <ul
+                            className="nav nav-tabs mb-3 flex-nowrap"
+                            style={{ overflowX: "auto", overflowY: "hidden", whiteSpace: "nowrap" }}
+                        >
+                            <li className="nav-item flex-shrink-0" style={{ cursor: "pointer" }}>
                                 <span
-                                    className={`nav-link ${tabHistorial === "mascotas" ? "active fw-bold text-success" : "text-secondary"}`}
+                                    className={`nav-link px-3 text-nowrap ${tabHistorial === "mascotas" ? "active fw-bold text-success" : "text-secondary"}`}
                                     onClick={() => setTabHistorial("mascotas")}
                                 >
                                     Mascotas Registradas ({historialMascotas.length})
                                 </span>
                             </li>
-                            <li className="nav-item" style={{ cursor: "pointer" }}>
+                            <li className="nav-item flex-shrink-0" style={{ cursor: "pointer" }}>
                                 <span
-                                    className={`nav-link ${tabHistorial === "reclamos" ? "active fw-bold text-success" : "text-secondary"}`}
+                                    className={`nav-link px-3 text-nowrap ${tabHistorial === "reclamos" ? "active fw-bold text-success" : "text-secondary"}`}
                                     onClick={() => setTabHistorial("reclamos")}
                                 >
                                     Reclamos y Respuestas ({historialReclamos.length})
+                                </span>
+                            </li>
+                            <li className="nav-item flex-shrink-0" style={{ cursor: "pointer" }}>
+                                <span
+                                    className={`nav-link px-3 text-nowrap ${tabHistorial === "compras" ? "active fw-bold text-success" : "text-secondary"}`}
+                                    onClick={() => setTabHistorial("compras")}
+                                >
+                                    Compras de Productos ({historialCompras.length})
                                 </span>
                             </li>
                         </ul>
@@ -362,6 +428,7 @@ function CuentaUsuario() {
                                         )}
                                     </div>
                                 )}
+
                                 {tabHistorial === "reclamos" && (
                                     <div>
                                         {historialReclamos.length === 0 ? (
@@ -401,6 +468,52 @@ function CuentaUsuario() {
                                                         </div>
                                                     );
                                                 })}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
+                                {tabHistorial === "compras" && (
+                                    <div>
+                                        {historialCompras.length === 0 ? (
+                                            <p className="text-muted text-center my-3">Aún no has realizado compras de productos.</p>
+                                        ) : (
+                                            <div className="d-flex flex-column gap-2">
+                                                {historialCompras.map((c, idx) => (
+                                                    <div key={c.id ?? idx} className="border rounded p-3 bg-light">
+                                                        <div className="d-flex justify-content-between align-items-center mb-1">
+                                                            <strong className="text-dark">
+                                                                {c.codigoCompra ? `Compra ${c.codigoCompra}` : `Compra #${c.id ?? idx + 1}`}
+                                                            </strong>
+                                                            <span
+                                                                className={`badge ${
+                                                                    c.estado === "Aceptado"
+                                                                        ? "bg-success"
+                                                                        : c.estado === "Rechazado"
+                                                                        ? "bg-danger"
+                                                                        : "bg-warning text-dark"
+                                                                }`}
+                                                            >
+                                                                {c.estado}
+                                                            </span>
+                                                        </div>
+
+                                                        <small className="text-muted d-block mb-1">
+                                                            Total: ${c.total.toLocaleString("es-CL")}
+                                                            {c.fechaCreacion ? ` • ${new Date(c.fechaCreacion).toLocaleDateString()}` : ""}
+                                                        </small>
+
+                                                        {c.items && c.items.length > 0 && (
+                                                            <ul className="mb-0 ps-3" style={{ fontSize: "13px" }}>
+                                                                {c.items.map((item, i) => (
+                                                                    <li key={item.id ?? i}>
+                                                                        {item.nombreProducto} x{item.cantidad} — ${item.subtotal.toLocaleString("es-CL")}
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        )}
+                                                    </div>
+                                                ))}
                                             </div>
                                         )}
                                     </div>
