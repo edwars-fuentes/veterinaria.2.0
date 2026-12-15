@@ -62,4 +62,8 @@ public class SolicitudAdopcionService {
                     return solicitudRepository.save(solicitud);
                 });
     }
+    public List<SolicitudAdopcion> listarSolicitudesUsuario(String correo) {
+    return solicitudRepository
+            .findByUsuarioCorreoIgnoreCaseOrderByFechaCreacionDesc(correo.trim());
+        }
 }

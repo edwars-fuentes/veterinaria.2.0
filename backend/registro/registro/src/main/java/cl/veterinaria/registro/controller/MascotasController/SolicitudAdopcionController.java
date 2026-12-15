@@ -55,4 +55,9 @@ public class SolicitudAdopcionController {
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(Map.of("mensaje", "Solicitud de adopción no encontrada.")));
     }
+    @GetMapping("/mis-adopciones")
+    public ResponseEntity<?> listarMisSolicitudes(Authentication authentication) {
+    String correo = authentication.getName();
+    return ResponseEntity.ok(solicitudAdopcionService.listarSolicitudesUsuario(correo));
+}
 }

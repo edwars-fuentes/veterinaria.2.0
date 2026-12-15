@@ -8,4 +8,5 @@ import java.util.List;
 
 public interface SolicitudAdopcionRepository extends JpaRepository<SolicitudAdopcion, Long> {
     List<SolicitudAdopcion> findAllByOrderByFechaCreacionDesc();
+    List<SolicitudAdopcion> findByUsuarioCorreoIgnoreCaseOrderByFechaCreacionDesc(String usuarioCorreo);
 }

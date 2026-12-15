@@ -112,6 +112,8 @@ public class SecurityConfig {
                         .hasAnyRole("OFICINISTA", "TRABAJADOR", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/compras-productos/**")
                         .hasAnyRole("OFICINISTA", "TRABAJADOR", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/adopciones/mis-adopciones")
+                        .authenticated()
 
                         .anyRequest().authenticated()
                 )
